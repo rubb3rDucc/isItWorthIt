@@ -1,6 +1,6 @@
 import React, {useState, useEffect} from 'react';
 import {Text} from 'ink';
-import type {AppState, ProfileSource} from './types.js';
+import type { AppState, ProfileSource, RepoQuery } from './types.js';
 import {loadConfig, saveConfig} from './utils/config.js';
 import TokenEntryScreen from './screens/TokenEntryScreen.js';
 import ProfileSourceScreen from './screens/ProfileSourceScreen.js';
@@ -33,9 +33,18 @@ export default function App() {
 		}
 	};
 
+	const handleProfile = () => {
+		setState({screen: 'profileSourceSelection'});
+	};
+
 	const handleQuestionnaireComplete = (_answers: string[]) => {
 		// Answers will be used for profile building in a later phase.
 		setState({screen: 'main'});
+	};
+
+	const handleAnalyze = (_query: RepoQuery) => {
+		// Analysis pipeline not built yet — the query is already saved to history
+		// by MainScreen, so we just stay on the main screen.
 	};
 
 	switch (state.screen) {
@@ -58,7 +67,7 @@ export default function App() {
 		}
 
 		case 'main': {
-			return <MainScreen />;
+			return <MainScreen onAnalyze={handleAnalyze} onProfile={handleProfile} />;
 		}
 	}
 }

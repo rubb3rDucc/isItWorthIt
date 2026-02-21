@@ -14,6 +14,13 @@ export type QuestionnaireAnswer = {
 	answer: string;
 };
 
+export type RepoQuery = {
+	url: string;
+	owner: string;
+	repo: string;
+	timestamp: string; // ISO 8601
+};
+
 // Discriminated union — each variant shares a `screen` literal field.
 // TypeScript narrows the full type when you check `state.screen`,
 // so you only get access to variant-specific fields (like `answers`)

@@ -1,19 +1,102 @@
-import React from 'react';
-import {Box, Text} from 'ink';
+import React, { useState, useEffect } from 'react';
+import { Box, Text, useInput } from 'ink';
+import TextInput from 'ink-text-input';
+import type { RepoQuery } from '../types.js';
+import { parseGitHubUrl } from '../utils/github.js';
+import { loadHistory, saveQuery } from '../utils/history.js';
 
-export default function MainScreen() {
+type Props = {
+	onAnalyze: (query: RepoQuery) => void;
+	onProfile: () => void;
+};
+
+export default function MainScreen({ onAnalyze, onProfile }: Props) {
+	const [url, setUrl] = useState('');
+	const [error, setError] = useState('');
+	const [history, setHistory] = useState<RepoQuery[]>([]);
+
+	useEffect(() => {
+		loadHistory().then(setHistory);
+	}, []);
+
+	const handleSubmit = async (value: string) => {
+		const trimmed = value.trim();
+		if (trimmed.length === 0) {
+			return;
+		}
+
+		const parsed = parseGitHubUrl(trimmed);
+		if (!parsed) {
+			setError('Invalid GitHub URL. Try https://github.com/owner/repo or owner/repo');
+			return;
+		}
+
+		setError('');
+		setUrl('');
+
+		const query: RepoQuery = {
+			url: `https://github.com/${parsed.owner}/${parsed.repo}`,
+			owner: parsed.owner,
+			repo: parsed.repo,
+			timestamp: new Date().toISOString(),
+		};
+
+		await saveQuery(query);
+		const updated = await loadHistory();
+		setHistory(updated);
+		onAnalyze(query);
+	};
+
+	useInput((input, _key) => {
+		if (input === 'p') {
+			onProfile();
+			// Profile shortcut — will navigate to profile view in a later phase
+		}
+	});
+
 	return (
 		<Box flexDirection="column" gap={1} padding={1}>
-			<Text bold color="cyan">
-				RepoRadar
-			</Text>
-			<Text>
-				Analyze a GitHub repo and find out what you'd need to know to
-				contribute.
-			</Text>
-			<Text dimColor>
-				Main screen coming soon — repo URL input, history, and more.
-			</Text>
+			<Box justifyContent="space-between">
+				<Text bold color="cyan">
+					RepoRadar
+				</Text>
+				<Text dimColor>[p] Profile</Text>
+			</Box>
+
+			<Box>
+				<Text bold>Repo URL: </Text>
+				<TextInput
+					value={url}
+					onChange={value => {
+						setUrl(value);
+						if (error) {
+							setError('');
+						}
+					}}
+					onSubmit={handleSubmit}
+					placeholder="https://github.com/owner/repo"
+				/>
+			</Box>
+
+			{error && <Text color="red">{error}</Text>}
+
+			<Box flexDirection="column" gap={1}>
+				<Text bold>Recent Queries</Text>
+				{history.length === 0 ? (
+					<Text dimColor>No queries yet. Enter a GitHub repo URL above.</Text>
+				) : (
+					history.map(entry => (
+						<Box key={entry.timestamp} gap={1}>
+							<Text color="cyan">
+								{entry.owner}/{entry.repo}
+							</Text>
+							<Text dimColor>
+								{new Date(entry.timestamp).toLocaleDateString()}
+							</Text>
+						</Box>
+					))
+				)}
+			</Box>
 		</Box>
 	);
 }
