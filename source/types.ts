@@ -7,6 +7,7 @@ export type ProfileSource =
 
 export type Config = {
 	githubToken?: string;
+	ollamaModel?: string;
 };
 
 export type QuestionnaireAnswer = {
@@ -19,6 +20,19 @@ export type RepoQuery = {
 	owner: string;
 	repo: string;
 	timestamp: string; // ISO 8601
+};
+
+export type RepoAnalysis = {
+	summary: string;
+	languages: string[];
+	frameworks: string[];
+	tools: string[];
+	domain: string;
+	prerequisites: string[];
+	setupSteps: string[];
+	approachabilitySignals: string[];
+	confidence: 'low' | 'medium' | 'high';
+	confidenceReason: string;
 };
 
 // Discriminated union — each variant shares a `screen` literal field.
