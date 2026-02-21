@@ -58,4 +58,6 @@ export type AppState =
 	| {screen: 'tokenEntry'}
 	| {screen: 'profileSourceSelection'}
 	| {screen: 'questionnaire'}
-	| {screen: 'main'};
+	| {screen: 'main'; error?: string}
+	| {screen: 'fetching'; query: RepoQuery; phase: 'github' | 'llm'}
+	| {screen: 'analysis'; query: RepoQuery; analysis: RepoAnalysis};

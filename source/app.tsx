@@ -2,10 +2,14 @@ import React, {useState, useEffect} from 'react';
 import {Text} from 'ink';
 import type { AppState, ProfileSource, RepoQuery } from './types.js';
 import {loadConfig, saveConfig} from './utils/config.js';
+import {fetchRepoData, formatRepoData, GitHubApiError} from './utils/github-api.js';
+import {analyzeRepo, checkConnection} from './utils/ollama.js';
 import TokenEntryScreen from './screens/TokenEntryScreen.js';
 import ProfileSourceScreen from './screens/ProfileSourceScreen.js';
 import QuestionnaireScreen from './screens/QuestionnaireScreen.js';
 import MainScreen from './screens/MainScreen.js';
+import FetchingScreen from './screens/FetchingScreen.js';
+import RepoAnalysisScreen from './screens/RepoAnalysisScreen.js';
 
 export default function App() {
 	const [state, setState] = useState<AppState>({screen: 'loading'});
@@ -42,9 +46,51 @@ export default function App() {
 		setState({screen: 'main'});
 	};
 
-	const handleAnalyze = (_query: RepoQuery) => {
-		// Analysis pipeline not built yet — the query is already saved to history
-		// by MainScreen, so we just stay on the main screen.
+	const handleAnalyze = async (query: RepoQuery) => {
+		setState({screen: 'fetching', query, phase: 'github'});
+
+		try {
+			const config = await loadConfig();
+			if (!config.githubToken) {
+				setState({screen: 'main', error: 'No GitHub token configured.'});
+				return;
+			}
+
+			const repoData = await fetchRepoData(query.owner, query.repo, config.githubToken);
+			const formatted = formatRepoData(repoData);
+
+			setState({screen: 'fetching', query, phase: 'llm'});
+
+			const connected = await checkConnection();
+			if (!connected) {
+				setState({screen: 'main', error: 'Cannot connect to Ollama. Is it running?'});
+				return;
+			}
+
+			const analysis = await analyzeRepo(formatted, config);
+
+			// Override languages with GitHub's authoritative data rather than
+			// trusting the LLM to re-derive it from the formatted text.
+			const totalBytes = Object.values(repoData.languages).reduce((sum, b) => sum + b, 0);
+			if (totalBytes > 0) {
+				analysis.languages = Object.entries(repoData.languages)
+					.sort(([, a], [, b]) => b - a)
+					.map(([lang, bytes]) => {
+						const pct = ((bytes / totalBytes) * 100).toFixed(1);
+						return `${lang} (${pct}%)`;
+					});
+			}
+
+			setState({screen: 'analysis', query, analysis});
+		} catch (error) {
+			const message =
+				error instanceof GitHubApiError
+					? error.message
+					: error instanceof Error
+						? error.message
+						: 'An unknown error occurred.';
+			setState({screen: 'main', error: message});
+		}
 	};
 
 	switch (state.screen) {
@@ -67,7 +113,34 @@ export default function App() {
 		}
 
 		case 'main': {
-			return <MainScreen onAnalyze={handleAnalyze} onProfile={handleProfile} />;
+			return (
+				<MainScreen
+					onAnalyze={handleAnalyze}
+					onProfile={handleProfile}
+					initialError={state.error}
+				/>
+			);
+		}
+
+		case 'fetching': {
+			return (
+				<FetchingScreen
+					owner={state.query.owner}
+					repo={state.query.repo}
+					phase={state.phase}
+				/>
+			);
+		}
+
+		case 'analysis': {
+			return (
+				<RepoAnalysisScreen
+					owner={state.query.owner}
+					repo={state.query.repo}
+					analysis={state.analysis}
+					onBack={() => setState({screen: 'main'})}
+				/>
+			);
 		}
 	}
 }

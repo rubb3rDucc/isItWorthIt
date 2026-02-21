@@ -217,6 +217,40 @@ async function fetchReadme(
 	}
 }
 
+const MAX_DOC_LENGTH = 6000;
+
+function truncate(text: string, limit: number): string {
+	if (text.length <= limit) return text;
+	return text.slice(0, limit) + '\n\n[truncated]';
+}
+
+// Extracts just the dependency names from known file formats,
+// dropping versions, scripts, metadata, and other noise.
+function trimDependencyFile(name: string, content: string): string {
+	if (name === 'package.json') {
+		try {
+			const pkg = JSON.parse(content) as Record<string, unknown>;
+			const deps = Object.keys((pkg['dependencies'] as Record<string, unknown>) ?? {});
+			const devDeps = Object.keys((pkg['devDependencies'] as Record<string, unknown>) ?? {});
+			const lines: string[] = [];
+			if (deps.length > 0) lines.push(`Dependencies: ${deps.join(', ')}`);
+			if (devDeps.length > 0) lines.push(`Dev dependencies: ${devDeps.join(', ')}`);
+			return lines.length > 0 ? lines.join('\n') : 'No dependencies listed.';
+		} catch {
+			return truncate(content, 2000);
+		}
+	}
+
+	if (name === 'Cargo.toml' || name === 'go.mod' || name === 'pyproject.toml'
+		|| name === 'requirements.txt' || name === 'Gemfile'
+		|| name === 'composer.json') {
+		return truncate(content, 2000);
+	}
+
+	// XML-based (pom.xml, build.gradle) — just truncate
+	return truncate(content, 2000);
+}
+
 // Pure function — converts GitHubRepoData into a markdown-formatted
 // string suitable for feeding into the LLM analyzer.
 export function formatRepoData(data: GitHubRepoData): string {
@@ -249,30 +283,28 @@ export function formatRepoData(data: GitHubRepoData): string {
 		sections.push(languageLines.join('\n'));
 	}
 
-	// README
+	// README — truncated to keep input tokens down
 	if (data.readme) {
 		sections.push('\n## README.md\n');
-		sections.push(data.readme);
+		sections.push(truncate(data.readme, MAX_DOC_LENGTH));
 	} else {
 		sections.push('\n## README.md\n');
 		sections.push('_No README found._');
 	}
 
-	// CONTRIBUTING
+	// CONTRIBUTING — truncated
 	if (data.contributing) {
 		sections.push('\n## CONTRIBUTING.md\n');
-		sections.push(data.contributing);
+		sections.push(truncate(data.contributing, MAX_DOC_LENGTH));
 	} else {
 		sections.push('\n## CONTRIBUTING.md\n');
 		sections.push('_No CONTRIBUTING.md found._');
 	}
 
-	// Dependency file
+	// Dependency file — trimmed to just dependency names where possible
 	if (data.dependencyFile) {
 		sections.push(`\n## ${data.dependencyFile.name}\n`);
-		sections.push('```');
-		sections.push(data.dependencyFile.content);
-		sections.push('```');
+		sections.push(trimDependencyFile(data.dependencyFile.name, data.dependencyFile.content));
 	} else {
 		sections.push('\n## Dependency File\n');
 		sections.push('_No recognized dependency file found._');

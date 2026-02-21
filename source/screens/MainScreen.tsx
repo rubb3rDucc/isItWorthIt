@@ -8,11 +8,12 @@ import { loadHistory, saveQuery } from '../utils/history.js';
 type Props = {
 	onAnalyze: (query: RepoQuery) => void;
 	onProfile: () => void;
+	initialError?: string;
 };
 
-export default function MainScreen({ onAnalyze, onProfile }: Props) {
+export default function MainScreen({ onAnalyze, onProfile, initialError }: Props) {
 	const [url, setUrl] = useState('');
-	const [error, setError] = useState('');
+	const [error, setError] = useState(initialError ?? '');
 	const [history, setHistory] = useState<RepoQuery[]>([]);
 
 	useEffect(() => {
