@@ -1,24 +1,64 @@
-import React from 'react';
-import {Text, Box} from 'ink';
-import {Counter} from './index.js';
-type Props = {
-	name: string | undefined;
-};
+import React, {useState, useEffect} from 'react';
+import {Text} from 'ink';
+import type {AppState, ProfileSource} from './types.js';
+import {loadConfig, saveConfig} from './utils/config.js';
+import TokenEntryScreen from './screens/TokenEntryScreen.js';
+import ProfileSourceScreen from './screens/ProfileSourceScreen.js';
+import QuestionnaireScreen from './screens/QuestionnaireScreen.js';
+import MainScreen from './screens/MainScreen.js';
 
+export default function App() {
+	const [state, setState] = useState<AppState>({screen: 'loading'});
 
+	useEffect(() => {
+		loadConfig().then(config => {
+			if (config.githubToken) {
+				setState({screen: 'profileSourceSelection'});
+			} else {
+				setState({screen: 'tokenEntry'});
+			}
+		});
+	}, []);
 
-export default function App({name = 'Stranger'}: Props) {
-	return (
-		<>
-			<Box borderStyle='single' borderColor='greenBright' gap={1} flexWrap='wrap' padding={2} margin={2}>
-				<Text>Something something</Text>
-				<Text>Something something</Text>
-				<Text>Something something</Text>
-			</Box>
-			<Counter/>
-			<Text>
-				Hello, <Text color="green">{name}</Text>
-			</Text>
-		</>
-	);
+	const handleTokenComplete = async (token: string) => {
+		await saveConfig({githubToken: token});
+		setState({screen: 'profileSourceSelection'});
+	};
+
+	const handleSourcesComplete = (sources: ProfileSource[]) => {
+		if (sources.includes('questionnaire')) {
+			setState({screen: 'questionnaire'});
+		} else {
+			setState({screen: 'main'});
+		}
+	};
+
+	const handleQuestionnaireComplete = (_answers: string[]) => {
+		// Answers will be used for profile building in a later phase.
+		setState({screen: 'main'});
+	};
+
+	switch (state.screen) {
+		case 'loading': {
+			return <Text dimColor>Loading…</Text>;
+		}
+
+		case 'tokenEntry': {
+			return <TokenEntryScreen onComplete={handleTokenComplete} />;
+		}
+
+		case 'profileSourceSelection': {
+			return <ProfileSourceScreen onComplete={handleSourcesComplete} />;
+		}
+
+		case 'questionnaire': {
+			return (
+				<QuestionnaireScreen onComplete={handleQuestionnaireComplete} />
+			);
+		}
+
+		case 'main': {
+			return <MainScreen />;
+		}
+	}
 }
