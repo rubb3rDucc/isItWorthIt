@@ -35,6 +35,20 @@ export type RepoAnalysis = {
 	confidenceReason: string;
 };
 
+export type GitHubRepoData = {
+	owner: string;
+	repo: string;
+	description: string;
+	stars: number;
+	topics: string[];
+	defaultBranch: string;
+	languages: Record<string, number>; // language name → byte count
+	readme: string | null; // null = checked, doesn't exist
+	contributing: string | null; // null = checked, doesn't exist
+	dependencyFile: {name: string; content: string} | null;
+	tree: string[]; // top-level file/directory names
+};
+
 // Discriminated union — each variant shares a `screen` literal field.
 // TypeScript narrows the full type when you check `state.screen`,
 // so you only get access to variant-specific fields (like `answers`)
