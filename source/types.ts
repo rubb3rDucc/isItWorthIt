@@ -8,6 +8,22 @@ export type ProfileSource =
 export type Config = {
 	githubToken?: string;
 	ollamaModel?: string;
+	platform?: string; // e.g. 'darwin', 'linux', 'win32' — override for auto-detected
+	arch?: string; // e.g. 'arm64', 'x64' — override for auto-detected
+};
+
+export type UserPlatform = {
+	os: string;
+	arch: string;
+	label: string; // human-readable, e.g. "macOS ARM64"
+};
+
+export type PlatformSignals = {
+	windows: string[];
+	macos: string[];
+	linux: string[];
+	unix: string[];
+	crossPlatform: string[];
 };
 
 export type QuestionnaireAnswer = {
@@ -33,6 +49,52 @@ export type RepoAnalysis = {
 	approachabilitySignals: string[];
 	confidence: 'low' | 'medium' | 'high';
 	confidenceReason: string;
+	mentoringSignal: string;
+	platformCompatibility: string;
+};
+
+export type ContributorSignals = {
+	communityProfile: {
+		health_percentage: number;
+		files: {
+			code_of_conduct: {url: string} | null;
+			issue_template: {url: string} | null;
+			pull_request_template: {url: string} | null;
+		};
+	} | null;
+	commitActivity: Array<{week: number; total: number}> | null;
+	closedIssues: Array<{created_at: string; closed_at: string}> | null;
+	goodFirstIssueCount: number | null;
+	helpWantedCount: number | null;
+	closedPRs: Array<{
+		number: number;
+		created_at: string;
+		merged_at: string | null;
+		author_association: string;
+	}> | null;
+	contributors: Array<{contributions: number}> | null;
+	releases: Array<{published_at: string}> | null;
+	firstTimerPRComments: string[] | null;
+};
+
+export type ContributorMetrics = {
+	commitTrend: 'rising' | 'stable' | 'declining' | 'inactive' | null;
+	weeklyCommitAverage: number | null;
+	releaseCadenceDays: number | null;
+	lastReleaseDate: string | null;
+	medianIssueCloseTimeDays: number | null;
+	medianPRMergeTimeDays: number | null;
+	prMergeRate: number | null;
+	firstTimerPRsMerged: number | null;
+	firstTimerPRsTotal: number | null;
+	goodFirstIssueCount: number | null;
+	helpWantedCount: number | null;
+	totalContributors: number | null;
+	topContributorSharePercent: number | null;
+	communityHealthPercent: number | null;
+	hasCodeOfConduct: boolean | null;
+	hasIssueTemplate: boolean | null;
+	hasPullRequestTemplate: boolean | null;
 };
 
 export type GitHubRepoData = {
@@ -46,7 +108,10 @@ export type GitHubRepoData = {
 	readme: string | null; // null = checked, doesn't exist
 	contributing: string | null; // null = checked, doesn't exist
 	dependencyFile: {name: string; content: string} | null;
-	tree: string[]; // top-level file/directory names
+	tree: string[]; // file/directory paths, two levels deep
+	pushedAt: string; // ISO 8601 timestamp of last push
+	recentIssues: Array<{title: string; labels: string[]}>;
+	recentPRs: Array<{title: string; body: string}>;
 };
 
 // Discriminated union — each variant shares a `screen` literal field.
@@ -60,4 +125,4 @@ export type AppState =
 	| {screen: 'questionnaire'}
 	| {screen: 'main'; error?: string}
 	| {screen: 'fetching'; query: RepoQuery; phase: 'github' | 'llm'}
-	| {screen: 'analysis'; query: RepoQuery; analysis: RepoAnalysis};
+	| {screen: 'analysis'; query: RepoQuery; analysis: RepoAnalysis; metrics: ContributorMetrics | null; platformSignals: PlatformSignals};

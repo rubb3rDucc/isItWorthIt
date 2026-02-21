@@ -4,6 +4,9 @@ import type { AppState, ProfileSource, RepoQuery } from './types.js';
 import {loadConfig, saveConfig} from './utils/config.js';
 import {fetchRepoData, formatRepoData, GitHubApiError} from './utils/github-api.js';
 import {analyzeRepo, checkConnection} from './utils/ollama.js';
+import {fetchContributorSignals, formatContributorContext} from './utils/contributor-signals.js';
+import {computeMetrics} from './utils/metrics.js';
+import {getUserPlatform, detectPlatformSignals, formatPlatformContext} from './utils/platform.js';
 import TokenEntryScreen from './screens/TokenEntryScreen.js';
 import ProfileSourceScreen from './screens/ProfileSourceScreen.js';
 import QuestionnaireScreen from './screens/QuestionnaireScreen.js';
@@ -25,7 +28,7 @@ export default function App() {
 	}, []);
 
 	const handleTokenComplete = async (token: string) => {
-		await saveConfig({githubToken: token});
+		await saveConfig({githubToken: token, platform: process.platform, arch: process.arch});
 		setState({screen: 'profileSourceSelection'});
 	};
 
@@ -56,8 +59,17 @@ export default function App() {
 				return;
 			}
 
-			const repoData = await fetchRepoData(query.owner, query.repo, config.githubToken);
-			const formatted = formatRepoData(repoData);
+			const [repoData, signals] = await Promise.all([
+				fetchRepoData(query.owner, query.repo, config.githubToken),
+				fetchContributorSignals(query.owner, query.repo, config.githubToken),
+			]);
+
+			const metrics = computeMetrics(signals);
+			const userPlatform = getUserPlatform(config);
+			const platformSignals = detectPlatformSignals(repoData.tree);
+			const formatted = formatRepoData(repoData)
+				+ formatContributorContext(metrics, signals.firstTimerPRComments)
+				+ '\n\n' + formatPlatformContext(platformSignals, userPlatform);
 
 			setState({screen: 'fetching', query, phase: 'llm'});
 
@@ -81,7 +93,7 @@ export default function App() {
 					});
 			}
 
-			setState({screen: 'analysis', query, analysis});
+			setState({screen: 'analysis', query, analysis, metrics, platformSignals});
 		} catch (error) {
 			const message =
 				error instanceof GitHubApiError
@@ -138,6 +150,8 @@ export default function App() {
 					owner={state.query.owner}
 					repo={state.query.repo}
 					analysis={state.analysis}
+					metrics={state.metrics}
+					platformSignals={state.platformSignals}
 					onBack={() => setState({screen: 'main'})}
 				/>
 			);

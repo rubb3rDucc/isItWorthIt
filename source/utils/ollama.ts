@@ -13,11 +13,13 @@ Respond with a JSON object containing exactly these fields:
 - "frameworks": Array of frameworks used (e.g. React, Express, Django).
 - "tools": Array of notable tools, libraries, or infrastructure (e.g. Docker, ESLint, Jest).
 - "domain": The project's domain (e.g. "web framework", "CLI tool", "data pipeline").
-- "prerequisites": Array of knowledge/skills someone would need to contribute. List specific prerequisites, not generic ones. Instead of 'JavaScript knowledge', say 'understanding of ES modules and async/await patterns' if that's what the codebase actually requires.
+- "prerequisites": Array of knowledge/skills someone would need to contribute. List specific prerequisites, not generic ones. Instead of 'JavaScript knowledge', say 'understanding of ES modules and async/await patterns' if that's what the codebase actually requires. Use every available signal: directory structure reveals internal architecture and domain areas, recent issue titles and labels reveal active knowledge domains, and recent PR titles/descriptions reveal technologies in active use. Combine these with dependency files and documentation to produce concrete, specific prerequisites.
 - "setupSteps": Array of steps to set up the project locally. Skip generic git steps like forking and cloning — focus only on project-specific setup. Infer steps from the tooling: if you see a package.json with a "build" script and TypeScript in devDependencies, include the compile step even if the docs don't mention it. If there's a test script, include how to run tests. Include environment prerequisites (e.g. specific Node version, system dependencies). Order the steps in the sequence a first-time contributor would follow after cloning.
-- "approachabilitySignals": Array of signals about how approachable the project is for new contributors (e.g. "has CONTRIBUTING.md", "uses standard tooling", "complex build system").
+- "approachabilitySignals": Array of signals about how approachable the project is for new contributors (e.g. "has CONTRIBUTING.md", "uses standard tooling", "complex build system"). If "Contributor Friendliness Metrics" data is provided, use it to inform these signals — reference concrete numbers like PR merge rate, issue response time, and first-timer PR acceptance when relevant.
 - "confidence": One of "low", "medium", or "high" — how confident you are in this analysis. Set confidence based on: does the repo have a README with setup instructions? A CONTRIBUTING.md? Are dependency files present? If most of these are missing, confidence should be low.
 - "confidenceReason": A short explanation of why you chose that confidence level.
+- "mentoringSignal": A brief assessment (1-2 sentences) of how maintainers interact with first-time contributors, based on PR review comments if available. If no first-timer PR data is available, use an empty string.
+- "platformCompatibility": Assess what platforms this project targets and whether the developer's platform (provided as "Developer Platform") can build and run it. Be specific: mention if workarounds exist (e.g. WSL for Windows users contributing to Unix projects, Docker as a fallback). If the project is platform-agnostic (web apps, most Node/Python/Go/Rust projects), say so. If no developer platform info is provided, just describe the project's target platforms. 1-3 sentences.
 
 Respond ONLY with the JSON object. No other text.`;
 
@@ -67,6 +69,14 @@ export async function analyzeRepo(
 		confidenceReason:
 			typeof analysis['confidenceReason'] === 'string'
 				? analysis['confidenceReason']
+				: '',
+		mentoringSignal:
+			typeof analysis['mentoringSignal'] === 'string'
+				? analysis['mentoringSignal']
+				: '',
+		platformCompatibility:
+			typeof analysis['platformCompatibility'] === 'string'
+				? analysis['platformCompatibility']
 				: '',
 	};
 }

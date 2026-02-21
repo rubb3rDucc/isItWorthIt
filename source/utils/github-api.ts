@@ -17,7 +17,7 @@ export class GitHubApiError extends Error {
 // Generic fetch wrapper — the caller specifies what shape the JSON
 // response has via the type parameter T. This means downstream code
 // gets full type checking instead of working with `any`.
-async function githubGet<T>(path: string, token: string): Promise<T> {
+export async function githubGet<T>(path: string, token: string): Promise<T> {
 	const response = await fetch(`${BASE_URL}${path}`, {
 		headers: {
 			Authorization: `Bearer ${token}`,
@@ -93,8 +93,10 @@ async function fetchFileContent(
 	}
 }
 
-// Fetches the top-level tree for a given branch.
-// Returns just the entry paths (file/directory names).
+// Fetches the tree two levels deep for a given branch.
+// Uses ?recursive=1 and filters to depth ≤ 2 to reveal internal
+// architecture (e.g. src/compiler/, packages/cli/) without fetching
+// the entire tree of large repos.
 async function fetchTree(
 	owner: string,
 	repo: string,
@@ -103,9 +105,17 @@ async function fetchTree(
 ): Promise<string[]> {
 	const data = await githubGet<{
 		tree: Array<{path: string; type: string}>;
-	}>(`/repos/${owner}/${repo}/git/trees/${branch}`, token);
+		truncated?: boolean;
+	}>(`/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`, token);
 
-	return data.tree.map((entry) => entry.path);
+	return data.tree
+		.filter((entry) => {
+			const depth = entry.path.split('/').length;
+			return depth <= 2;
+		})
+		.map((entry) =>
+			entry.type === 'tree' ? `${entry.path}/` : entry.path,
+		);
 }
 
 // Known dependency files in priority order — first match wins.
@@ -143,15 +153,15 @@ export async function fetchRepoData(
 	repo: string,
 	token: string,
 ): Promise<GitHubRepoData> {
-	// Phase 1 — these four requests are independent, so fire them all at once.
+	// Phase 1 — these requests are independent, so fire them all at once.
 	// Promise.all runs them concurrently and waits for all to resolve.
-	// If we awaited them one by one, we'd wait ~4x as long.
-	const [metadata, languages, readme, contributing] = await Promise.all([
+	const [metadata, languages, readme, contributing, issuesRaw, prsRaw] = await Promise.all([
 		githubGet<{
 			description: string | null;
 			stargazers_count: number;
 			topics: string[];
 			default_branch: string;
+			pushed_at: string;
 		}>(`/repos/${owner}/${repo}`, token),
 		githubGet<Record<string, number>>(
 			`/repos/${owner}/${repo}/languages`,
@@ -159,7 +169,30 @@ export async function fetchRepoData(
 		),
 		fetchReadme(owner, repo, token),
 		fetchFileContent(owner, repo, 'CONTRIBUTING.md', token),
+		githubGet<Array<{
+			title: string;
+			labels: Array<{name: string}>;
+			pull_request?: unknown;
+		}>>(`/repos/${owner}/${repo}/issues?state=all&sort=updated&per_page=20`, token),
+		githubGet<Array<{
+			title: string;
+			body: string | null;
+		}>>(`/repos/${owner}/${repo}/pulls?state=all&sort=updated&per_page=15`, token),
 	]);
+
+	// Filter out PRs from the issues endpoint and extract label names
+	const recentIssues = issuesRaw
+		.filter((i) => !i.pull_request)
+		.map((i) => ({
+			title: i.title,
+			labels: i.labels.map((l) => l.name),
+		}));
+
+	// Trim PR bodies to keep token count reasonable
+	const recentPRs = prsRaw.map((pr) => ({
+		title: pr.title,
+		body: pr.body ? truncate(pr.body, 200) : '',
+	}));
 
 	// Phase 2 — needs the default branch from metadata
 	const tree = await fetchTree(owner, repo, metadata.default_branch, token);
@@ -181,11 +214,14 @@ export async function fetchRepoData(
 		stars: metadata.stargazers_count,
 		topics: metadata.topics,
 		defaultBranch: metadata.default_branch,
+		pushedAt: metadata.pushed_at,
 		languages,
 		readme,
 		contributing,
 		dependencyFile,
 		tree,
+		recentIssues,
+		recentPRs,
 	};
 }
 
@@ -263,6 +299,7 @@ export function formatRepoData(data: GitHubRepoData): string {
 	}
 
 	sections.push(`Stars: ${data.stars}`);
+	sections.push(`Last commit: ${data.pushedAt.split('T')[0]}`);
 	if (data.topics.length > 0) {
 		sections.push(`Topics: ${data.topics.join(', ')}`);
 	}
@@ -310,9 +347,31 @@ export function formatRepoData(data: GitHubRepoData): string {
 		sections.push('_No recognized dependency file found._');
 	}
 
-	// Top-level structure
-	sections.push('\n## Top-Level Structure\n');
+	// Directory structure (two levels deep)
+	sections.push('\n## Directory Structure\n');
 	sections.push(data.tree.join('\n'));
+
+	// Recent issues — titles and labels reveal active knowledge domains
+	if (data.recentIssues.length > 0) {
+		sections.push('\n## Recent Issues\n');
+		const issueLines = data.recentIssues.map((i) => {
+			const labelStr = i.labels.length > 0 ? ` [${i.labels.join(', ')}]` : '';
+			return `- ${i.title}${labelStr}`;
+		});
+		sections.push(issueLines.join('\n'));
+	}
+
+	// Recent PRs — titles and descriptions reveal active work areas
+	if (data.recentPRs.length > 0) {
+		sections.push('\n## Recent Pull Requests\n');
+		const prLines = data.recentPRs.map((pr) => {
+			if (pr.body) {
+				return `- ${pr.title}\n  ${pr.body}`;
+			}
+			return `- ${pr.title}`;
+		});
+		sections.push(prLines.join('\n'));
+	}
 
 	return sections.join('\n');
 }
