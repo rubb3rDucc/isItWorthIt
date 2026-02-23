@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text, useInput, useApp } from 'ink';
 import TextInput from 'ink-text-input';
 import type { RepoQuery } from '../types.js';
 import { parseGitHubUrl } from '../utils/github.js';
 import { loadHistory, saveQuery } from '../utils/history.js';
+import Screen from '../components/Screen.js';
 
 type Props = {
 	onAnalyze: (query: RepoQuery) => void;
@@ -48,56 +49,57 @@ export default function MainScreen({ onAnalyze, onProfile, initialError }: Props
 		onAnalyze(query);
 	};
 
+	const {exit} = useApp();
+
 	useInput((input, _key) => {
 		if (input === 'p') {
 			onProfile();
-			// Profile shortcut — will navigate to profile view in a later phase
+		}
+		if (input === 'q') {
+			exit();
 		}
 	});
 
 	return (
-		<Box flexDirection="column" gap={1} padding={1}>
-			<Box justifyContent="space-between">
-				<Text bold color="cyan">
-					RepoRadar
-				</Text>
-				<Text dimColor>[p] Profile</Text>
-			</Box>
+		<Screen bindings={[{key: 'Enter', label: 'analyze'}, {key: 'p', label: 'profile'}, {key: 'q', label: 'quit'}]}>
+			<Box flexDirection="column" gap={1} padding={1}>
+				<Text bold color="cyan">RepoRadar</Text>
 
-			<Box>
-				<Text bold>Repo URL: </Text>
-				<TextInput
-					value={url}
-					onChange={value => {
-						setUrl(value);
-						if (error) {
-							setError('');
-						}
-					}}
-					onSubmit={handleSubmit}
-					placeholder="https://github.com/owner/repo"
-				/>
-			</Box>
+				<Box>
+					<Text bold>Repo URL: </Text>
+					<TextInput
+						value={url}
+						onChange={value => {
+							setUrl(value);
+							if (error) {
+								setError('');
+							}
+						}}
+						onSubmit={handleSubmit}
+						placeholder="https://github.com/owner/repo"
+					/>
+				</Box>
 
-			{error && <Text color="red">{error}</Text>}
+				{error && <Text color="red">{error}</Text>}
 
-			<Box flexDirection="column" gap={1}>
-				<Text bold>Recent Queries</Text>
-				{history.length === 0 ? (
-					<Text dimColor>No queries yet. Enter a GitHub repo URL above.</Text>
-				) : (
-					history.map(entry => (
-						<Box key={entry.timestamp} gap={1}>
-							<Text color="cyan">
-								{entry.owner}/{entry.repo}
-							</Text>
-							<Text dimColor>
-								{new Date(entry.timestamp).toLocaleDateString()}
-							</Text>
-						</Box>
-					))
-				)}
+				<Box flexDirection="column" gap={1}>
+					<Text bold>Recent Queries</Text>
+					{history.length === 0 ? (
+						<Text dimColor>No queries yet. Enter a GitHub repo URL above.</Text>
+					) : (
+						history.map(entry => (
+							<Box key={entry.timestamp} gap={1}>
+								<Text color="cyan">
+									{entry.owner}/{entry.repo}
+								</Text>
+								<Text dimColor>
+									{new Date(entry.timestamp).toLocaleDateString()}
+								</Text>
+							</Box>
+						))
+					)}
+				</Box>
 			</Box>
-		</Box>
+		</Screen>
 	);
 }

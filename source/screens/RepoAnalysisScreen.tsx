@@ -1,6 +1,7 @@
 import React from 'react';
 import {Box, Text, useInput} from 'ink';
 import type {RepoAnalysis, ContributorMetrics, PlatformSignals} from '../types.js';
+import Screen from '../components/Screen.js';
 
 type Props = {
 	owner: string;
@@ -112,13 +113,9 @@ export default function RepoAnalysisScreen({owner, repo, analysis, metrics, plat
 	);
 
 	return (
+		<Screen bindings={[{key: 'q', label: 'back'}, {key: 'esc', label: 'back'}]}>
 		<Box flexDirection="column" padding={1} gap={1}>
-			<Box justifyContent="space-between">
-				<Text bold>
-					{owner}/{repo}
-				</Text>
-				<Text dimColor>[q] Back</Text>
-			</Box>
+			<Text bold>{owner}/{repo}</Text>
 
 			<Section title="Summary">
 				<Text>{analysis.summary}</Text>
@@ -129,7 +126,12 @@ export default function RepoAnalysisScreen({owner, repo, analysis, metrics, plat
 			</Section>
 
 			<Section title="Frameworks & Tools">
-				<BulletList items={[...analysis.frameworks, ...analysis.tools]} />
+				<BulletList items={
+				[...analysis.frameworks, ...analysis.tools].filter(
+					(item, index, arr) =>
+						arr.findIndex(other => other.toLowerCase() === item.toLowerCase()) === index
+				)
+			}/>
 			</Section>
 
 			<Section title="Domain">
@@ -244,5 +246,6 @@ export default function RepoAnalysisScreen({owner, repo, analysis, metrics, plat
 				</Box>
 			</Section>
 		</Box>
+		</Screen>
 	);
 }
