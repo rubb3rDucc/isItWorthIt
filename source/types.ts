@@ -114,6 +114,10 @@ export type GitHubRepoData = {
 	recentPRs: Array<{title: string; body: string}>;
 };
 
+export type FetchStep = 'repoData' | 'contributorSignals' | 'computingMetrics' | 'analyzingLLM';
+export type StepStatus = 'pending' | 'active' | 'done';
+export type FetchProgress = Record<FetchStep, StepStatus>;
+
 // Discriminated union — each variant shares a `screen` literal field.
 // TypeScript narrows the full type when you check `state.screen`,
 // so you only get access to variant-specific fields (like `answers`)
@@ -124,5 +128,6 @@ export type AppState =
 	| {screen: 'profileSourceSelection'}
 	| {screen: 'questionnaire'}
 	| {screen: 'main'; error?: string}
-	| {screen: 'fetching'; query: RepoQuery; phase: 'github' | 'llm'}
+	| {screen: 'fetching'; query: RepoQuery; steps: FetchProgress}
+	| {screen: 'largeRepoWarning'; query: RepoQuery; formattedData: string; estimatedTokens: number; contextWindow: number; modelName: string}
 	| {screen: 'analysis'; query: RepoQuery; analysis: RepoAnalysis; metrics: ContributorMetrics | null; platformSignals: PlatformSignals};

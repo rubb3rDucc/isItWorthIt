@@ -1,9 +1,9 @@
 import React, {useState, useEffect} from 'react';
 import {Text} from 'ink';
-import type { AppState, ProfileSource, RepoQuery } from './types.js';
+import type { AppState, FetchProgress, ProfileSource, RepoQuery } from './types.js';
 import {loadConfig, saveConfig} from './utils/config.js';
 import {fetchRepoData, formatRepoData, GitHubApiError} from './utils/github-api.js';
-import {analyzeRepo, checkConnection} from './utils/ollama.js';
+import {analyzeRepo, checkConnection, estimateTokens, getModel, NUM_CTX} from './utils/ollama.js';
 import {fetchContributorSignals, formatContributorContext} from './utils/contributor-signals.js';
 import {computeMetrics} from './utils/metrics.js';
 import {getUserPlatform, detectPlatformSignals, formatPlatformContext} from './utils/platform.js';
@@ -13,6 +13,7 @@ import QuestionnaireScreen from './screens/QuestionnaireScreen.js';
 import MainScreen from './screens/MainScreen.js';
 import FetchingScreen from './screens/FetchingScreen.js';
 import RepoAnalysisScreen from './screens/RepoAnalysisScreen.js';
+import LargeRepoWarningScreen from './screens/LargeRepoWarningScreen.js';
 
 export default function App() {
 	const [state, setState] = useState<AppState>({screen: 'loading'});
@@ -20,7 +21,7 @@ export default function App() {
 	useEffect(() => {
 		loadConfig().then(config => {
 			if (config.githubToken) {
-				setState({screen: 'profileSourceSelection'});
+				setState({screen: 'main'});
 			} else {
 				setState({screen: 'tokenEntry'});
 			}
@@ -50,7 +51,13 @@ export default function App() {
 	};
 
 	const handleAnalyze = async (query: RepoQuery) => {
-		setState({screen: 'fetching', query, phase: 'github'});
+		const steps: FetchProgress = {
+			repoData: 'active',
+			contributorSignals: 'active',
+			computingMetrics: 'pending',
+			analyzingLLM: 'pending',
+		};
+		setState({screen: 'fetching', query, steps: {...steps}});
 
 		try {
 			const config = await loadConfig();
@@ -64,6 +71,11 @@ export default function App() {
 				fetchContributorSignals(query.owner, query.repo, config.githubToken),
 			]);
 
+			steps.repoData = 'done';
+			steps.contributorSignals = 'done';
+			steps.computingMetrics = 'active';
+			setState({screen: 'fetching', query, steps: {...steps}});
+
 			const metrics = computeMetrics(signals);
 			const userPlatform = getUserPlatform(config);
 			const platformSignals = detectPlatformSignals(repoData.tree);
@@ -71,7 +83,25 @@ export default function App() {
 				+ formatContributorContext(metrics, signals.firstTimerPRComments)
 				+ '\n\n' + formatPlatformContext(platformSignals, userPlatform);
 
-			setState({screen: 'fetching', query, phase: 'llm'});
+			steps.computingMetrics = 'done';
+			setState({screen: 'fetching', query, steps: {...steps}});
+
+			const estimatedTokens = estimateTokens(formatted);
+			const warningThreshold = Math.floor(NUM_CTX * 0.75);
+			if (estimatedTokens > warningThreshold) {
+				setState({
+					screen: 'largeRepoWarning',
+					query,
+					formattedData: formatted,
+					estimatedTokens,
+					contextWindow: NUM_CTX,
+					modelName: getModel(config),
+				});
+				return;
+			}
+
+			steps.analyzingLLM = 'active';
+			setState({screen: 'fetching', query, steps: {...steps}});
 
 			const connected = await checkConnection();
 			if (!connected) {
@@ -92,6 +122,52 @@ export default function App() {
 						return `${lang} (${pct}%)`;
 					});
 			}
+
+			setState({screen: 'analysis', query, analysis, metrics, platformSignals});
+		} catch (error) {
+			const message =
+				error instanceof GitHubApiError
+					? error.message
+					: error instanceof Error
+						? error.message
+						: 'An unknown error occurred.';
+			setState({screen: 'main', error: message});
+		}
+	};
+
+	const handleLargeRepoConfirm = async (formattedData: string, query: RepoQuery) => {
+		const steps: FetchProgress = {
+			repoData: 'done',
+			contributorSignals: 'done',
+			computingMetrics: 'done',
+			analyzingLLM: 'active',
+		};
+		setState({screen: 'fetching', query, steps});
+
+		try {
+			const config = await loadConfig();
+			const connected = await checkConnection();
+			if (!connected) {
+				setState({screen: 'main', error: 'Cannot connect to Ollama. Is it running?'});
+				return;
+			}
+
+			const analysis = await analyzeRepo(formattedData, config);
+
+			const repoData = await fetchRepoData(query.owner, query.repo, config.githubToken!);
+			const totalBytes = Object.values(repoData.languages).reduce((sum, b) => sum + b, 0);
+			if (totalBytes > 0) {
+				analysis.languages = Object.entries(repoData.languages)
+					.sort(([, a], [, b]) => b - a)
+					.map(([lang, bytes]) => {
+						const pct = ((bytes / totalBytes) * 100).toFixed(1);
+						return `${lang} (${pct}%)`;
+					});
+			}
+
+			const platformSignals = detectPlatformSignals(repoData.tree);
+			const signals = await fetchContributorSignals(query.owner, query.repo, config.githubToken!);
+			const metrics = computeMetrics(signals);
 
 			setState({screen: 'analysis', query, analysis, metrics, platformSignals});
 		} catch (error) {
@@ -139,7 +215,20 @@ export default function App() {
 				<FetchingScreen
 					owner={state.query.owner}
 					repo={state.query.repo}
-					phase={state.phase}
+					steps={state.steps}
+				/>
+			);
+		}
+
+		case 'largeRepoWarning': {
+			return (
+				<LargeRepoWarningScreen
+					query={state.query}
+					estimatedTokens={state.estimatedTokens}
+					contextWindow={state.contextWindow}
+					modelName={state.modelName}
+					onConfirm={() => handleLargeRepoConfirm(state.formattedData, state.query)}
+					onCancel={() => setState({screen: 'main'})}
 				/>
 			);
 		}
