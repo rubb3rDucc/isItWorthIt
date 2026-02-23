@@ -3,7 +3,7 @@ import type {Config, RepoAnalysis} from '../types.js';
 
 const ollama = new Ollama();
 
-const DEFAULT_MODEL = 'gemma3:12b';
+const DEFAULT_MODEL = 'gemma3:4b';
 
 const SYSTEM_PROMPT = `You are a code repository analyzer. You will receive information about an open source repository (README, dependency files, etc.) and must analyze it.
 
@@ -22,6 +22,15 @@ Respond with a JSON object containing exactly these fields:
 - "platformCompatibility": Assess what platforms this project targets and whether the developer's platform (provided as "Developer Platform") can build and run it. Be specific: mention if workarounds exist (e.g. WSL for Windows users contributing to Unix projects, Docker as a fallback). If the project is platform-agnostic (web apps, most Node/Python/Go/Rust projects), say so. If no developer platform info is provided, just describe the project's target platforms. 1-3 sentences.
 
 Respond ONLY with the JSON object. No other text.`;
+
+// The context window we request from Ollama on every call.
+export const NUM_CTX = 16384;
+
+// Rough token estimate: code-heavy content is denser than prose,
+// so we use 3 chars/token rather than the usual 4 to stay conservative.
+export function estimateTokens(text: string): number {
+	return Math.ceil(text.length / 3);
+}
 
 export async function checkConnection(): Promise<boolean> {
 	try {
@@ -47,9 +56,17 @@ export async function analyzeRepo(
 			{role: 'user', content: repoData},
 		],
 		format: 'json',
+		options: {num_ctx: 16384},
 	});
 
-	const parsed: unknown = JSON.parse(response.message.content);
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(response.message.content);
+	} catch {
+		throw new Error(
+			`LLM returned malformed JSON. The model may not support structured output reliably. Try switching to a larger model via --model.`,
+		);
+	}
 
 	// Validate that the response has the shape we expect.
 	// The LLM might omit fields or use wrong types — we provide

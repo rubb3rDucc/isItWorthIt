@@ -3,7 +3,7 @@ import path from 'node:path';
 import {getConfigDir} from './config.js';
 import type {RepoQuery} from '../types.js';
 
-const MAX_HISTORY = 20;
+const MAX_HISTORY = 5;
 
 function getHistoryPath(): string {
 	return path.join(getConfigDir(), 'history.json');

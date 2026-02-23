@@ -253,7 +253,9 @@ async function fetchReadme(
 	}
 }
 
-const MAX_DOC_LENGTH = 6000;
+const MAX_README_LENGTH = 6000;
+const MAX_CONTRIBUTING_LENGTH = 2000;
+const MAX_TREE_ENTRIES = 100;
 
 function truncate(text: string, limit: number): string {
 	if (text.length <= limit) return text;
@@ -323,7 +325,7 @@ export function formatRepoData(data: GitHubRepoData): string {
 	// README — truncated to keep input tokens down
 	if (data.readme) {
 		sections.push('\n## README.md\n');
-		sections.push(truncate(data.readme, MAX_DOC_LENGTH));
+		sections.push(truncate(data.readme, MAX_README_LENGTH));
 	} else {
 		sections.push('\n## README.md\n');
 		sections.push('_No README found._');
@@ -332,7 +334,7 @@ export function formatRepoData(data: GitHubRepoData): string {
 	// CONTRIBUTING — truncated
 	if (data.contributing) {
 		sections.push('\n## CONTRIBUTING.md\n');
-		sections.push(truncate(data.contributing, MAX_DOC_LENGTH));
+		sections.push(truncate(data.contributing, MAX_CONTRIBUTING_LENGTH));
 	} else {
 		sections.push('\n## CONTRIBUTING.md\n');
 		sections.push('_No CONTRIBUTING.md found._');
@@ -347,9 +349,15 @@ export function formatRepoData(data: GitHubRepoData): string {
 		sections.push('_No recognized dependency file found._');
 	}
 
-	// Directory structure (two levels deep)
+	// Directory structure (two levels deep, capped to avoid blowing
+	// the local model's context window on large repos)
 	sections.push('\n## Directory Structure\n');
-	sections.push(data.tree.join('\n'));
+	if (data.tree.length > MAX_TREE_ENTRIES) {
+		sections.push(data.tree.slice(0, MAX_TREE_ENTRIES).join('\n'));
+		sections.push(`\n\n[truncated — ${data.tree.length - MAX_TREE_ENTRIES} more entries]`);
+	} else {
+		sections.push(data.tree.join('\n'));
+	}
 
 	// Recent issues — titles and labels reveal active knowledge domains
 	if (data.recentIssues.length > 0) {
