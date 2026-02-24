@@ -14,6 +14,7 @@ import MainScreen from './screens/MainScreen.js';
 import FetchingScreen from './screens/FetchingScreen.js';
 import RepoAnalysisScreen from './screens/RepoAnalysisScreen.js';
 import LargeRepoWarningScreen from './screens/LargeRepoWarningScreen.js';
+import SettingsScreen from './screens/SettingsScreen.js';
 
 export default function App() {
 	const [state, setState] = useState<AppState>({screen: 'loading'});
@@ -205,6 +206,7 @@ export default function App() {
 				<MainScreen
 					onAnalyze={handleAnalyze}
 					onProfile={handleProfile}
+					onSettings={() => setState({ screen: 'settings' })}
 					initialError={state.error}
 				/>
 			);
@@ -230,6 +232,12 @@ export default function App() {
 					onConfirm={() => handleLargeRepoConfirm(state.formattedData, state.query)}
 					onCancel={() => setState({screen: 'main'})}
 				/>
+			);
+		}
+
+		case 'settings': {
+			return (
+				<SettingsScreen onBack={() => setState({ screen: 'main' })} />
 			);
 		}
 

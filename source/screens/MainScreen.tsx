@@ -9,10 +9,11 @@ import Screen from '../components/Screen.js';
 type Props = {
 	onAnalyze: (query: RepoQuery) => void;
 	onProfile: () => void;
+	onSettings: () => void;
 	initialError?: string;
 };
 
-export default function MainScreen({ onAnalyze, onProfile, initialError }: Props) {
+export default function MainScreen({ onAnalyze, onProfile, onSettings, initialError }: Props) {
 	const [url, setUrl] = useState('');
 	const [error, setError] = useState(initialError ?? '');
 	const [history, setHistory] = useState<RepoQuery[]>([]);
@@ -55,13 +56,16 @@ export default function MainScreen({ onAnalyze, onProfile, initialError }: Props
 		if (input === 'p') {
 			onProfile();
 		}
+		if (input === 's') {
+			onSettings();
+		}
 		if (input === 'q') {
 			exit();
 		}
 	});
 
 	return (
-		<Screen bindings={[{key: 'Enter', label: 'analyze'}, {key: 'p', label: 'profile'}, {key: 'q', label: 'quit'}]}>
+		<Screen bindings={[{key: 'Enter', label: 'analyze'}, {key: 'p', label: 'profile'}, {key: 's', label: 'settings'}, {key: 'q', label: 'quit'}]}>
 			<Box flexDirection="column" gap={1} padding={1}>
 				<Text bold color="cyan">RepoRadar</Text>
 

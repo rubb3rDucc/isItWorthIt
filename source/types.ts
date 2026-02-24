@@ -10,6 +10,7 @@ export type Config = {
 	ollamaModel?: string;
 	platform?: string; // e.g. 'darwin', 'linux', 'win32' — override for auto-detected
 	arch?: string; // e.g. 'arm64', 'x64' — override for auto-detected
+	skipProfileAnalysis?: boolean;
 };
 
 export type UserPlatform = {
@@ -130,4 +131,5 @@ export type AppState =
 	| {screen: 'main'; error?: string}
 	| {screen: 'fetching'; query: RepoQuery; steps: FetchProgress}
 	| {screen: 'largeRepoWarning'; query: RepoQuery; formattedData: string; estimatedTokens: number; contextWindow: number; modelName: string}
-	| {screen: 'analysis'; query: RepoQuery; analysis: RepoAnalysis; metrics: ContributorMetrics | null; platformSignals: PlatformSignals};
+	| {screen: 'analysis'; query: RepoQuery; analysis: RepoAnalysis; metrics: ContributorMetrics | null; platformSignals: PlatformSignals}
+	| {screen: 'settings'};
