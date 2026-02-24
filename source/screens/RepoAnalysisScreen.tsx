@@ -1,7 +1,7 @@
 import React from 'react';
 import {Box, Text, useInput} from 'ink';
 import type {RepoAnalysis, ContributorMetrics, PlatformSignals} from '../types.js';
-import Screen from '../components/Screen.js';
+import StatusBar from '../components/StatusBar.js';
 
 type Props = {
 	owner: string;
@@ -113,139 +113,141 @@ export default function RepoAnalysisScreen({owner, repo, analysis, metrics, plat
 	);
 
 	return (
-		<Screen bindings={[{key: 'q', label: 'back'}, {key: 'esc', label: 'back'}]}>
-		<Box flexDirection="column" padding={1} gap={1}>
-			<Text bold>{owner}/{repo}</Text>
+		<Box flexDirection="column">
+			<Box flexDirection="column" borderStyle="round" paddingX={1} gap={1}>
+				<Text bold>{owner}/{repo}</Text>
 
-			<Section title="Summary">
-				<Text>{analysis.summary}</Text>
-			</Section>
+				<Section title="Summary">
+					<Text>{analysis.summary}</Text>
+				</Section>
 
-			<Section title="Languages">
-				<BulletList items={analysis.languages} />
-			</Section>
+				<Section title="Languages">
+					<BulletList items={analysis.languages} />
+				</Section>
 
-			<Section title="Frameworks & Tools">
-				<BulletList items={
-				[...analysis.frameworks, ...analysis.tools].filter(
-					(item, index, arr) =>
-						arr.findIndex(other => other.toLowerCase() === item.toLowerCase()) === index
-				)
-			}/>
-			</Section>
+				<Section title="Frameworks & Tools">
+					<BulletList items={
+					[...analysis.frameworks, ...analysis.tools].filter(
+						(item, index, arr) =>
+							arr.findIndex(other => other.toLowerCase() === item.toLowerCase()) === index
+					)
+				}/>
+				</Section>
 
-			<Section title="Domain">
-				<Text>  {analysis.domain}</Text>
-			</Section>
+				<Section title="Domain">
+					<Text>  {analysis.domain}</Text>
+				</Section>
 
-			<Section title="Prerequisites">
-				<BulletList items={analysis.prerequisites} />
-			</Section>
+				<Section title="Prerequisites">
+					<BulletList items={analysis.prerequisites} />
+				</Section>
 
-			<Section title="Setup Steps">
-				{analysis.setupSteps.length === 0 ? (
-					<Text dimColor>None detected.</Text>
-				) : (
-					<Box flexDirection="column">
-						{analysis.setupSteps.map((step, i) => (
-							<Text key={i}>  {i + 1}. {step}</Text>
-						))}
-					</Box>
+				<Section title="Setup Steps">
+					{analysis.setupSteps.length === 0 ? (
+						<Text dimColor>None detected.</Text>
+					) : (
+						<Box flexDirection="column">
+							{analysis.setupSteps.map((step, i) => (
+								<Text key={i}>  {i + 1}. {step}</Text>
+							))}
+						</Box>
+					)}
+				</Section>
+
+				<Section title="Approachability Signals">
+					<BulletList items={analysis.approachabilitySignals} />
+				</Section>
+
+				{(platformSignals.windows.length > 0 || platformSignals.macos.length > 0 || platformSignals.linux.length > 0 || platformSignals.unix.length > 0 || platformSignals.crossPlatform.length > 0 || analysis.platformCompatibility !== '') && (
+					<Section title="Platform Compatibility">
+						<Box flexDirection="column">
+							{platformSignals.windows.length > 0 && (
+								<Text>  Windows: {platformSignals.windows.join(', ')}</Text>
+							)}
+							{platformSignals.macos.length > 0 && (
+								<Text>  macOS/iOS: {platformSignals.macos.join(', ')}</Text>
+							)}
+							{platformSignals.linux.length > 0 && (
+								<Text>  Linux: {platformSignals.linux.join(', ')}</Text>
+							)}
+							{platformSignals.unix.length > 0 && (
+								<Text>  Unix: {platformSignals.unix.join(', ')}</Text>
+							)}
+							{platformSignals.crossPlatform.length > 0 && (
+								<Text>  Cross-platform: {platformSignals.crossPlatform.join(', ')}</Text>
+							)}
+							{analysis.platformCompatibility !== '' && (
+								<Text>  {analysis.platformCompatibility}</Text>
+							)}
+						</Box>
+					</Section>
 				)}
-			</Section>
 
-			<Section title="Approachability Signals">
-				<BulletList items={analysis.approachabilitySignals} />
-			</Section>
+				{hasActivity && (
+					<Section title="Project Activity">
+						<Box flexDirection="column">
+							{metrics.commitTrend !== null && (
+								<Text>  Commit trend: <Text color={trendColor(metrics.commitTrend)}>{metrics.commitTrend}</Text></Text>
+							)}
+							<MetricRow label="Avg commits/week" value={metrics.weeklyCommitAverage} />
+							<MetricRow label="Release cadence" value={metrics.releaseCadenceDays} suffix="days" />
+							<MetricRow label="Last release" value={metrics.lastReleaseDate} />
+						</Box>
+					</Section>
+				)}
 
-			{(platformSignals.windows.length > 0 || platformSignals.macos.length > 0 || platformSignals.linux.length > 0 || platformSignals.unix.length > 0 || platformSignals.crossPlatform.length > 0 || analysis.platformCompatibility !== '') && (
-				<Section title="Platform Compatibility">
-					<Box flexDirection="column">
-						{platformSignals.windows.length > 0 && (
-							<Text>  Windows: {platformSignals.windows.join(', ')}</Text>
-						)}
-						{platformSignals.macos.length > 0 && (
-							<Text>  macOS/iOS: {platformSignals.macos.join(', ')}</Text>
-						)}
-						{platformSignals.linux.length > 0 && (
-							<Text>  Linux: {platformSignals.linux.join(', ')}</Text>
-						)}
-						{platformSignals.unix.length > 0 && (
-							<Text>  Unix: {platformSignals.unix.join(', ')}</Text>
-						)}
-						{platformSignals.crossPlatform.length > 0 && (
-							<Text>  Cross-platform: {platformSignals.crossPlatform.join(', ')}</Text>
-						)}
-						{analysis.platformCompatibility !== '' && (
-							<Text>  {analysis.platformCompatibility}</Text>
-						)}
+				{hasResponsiveness && (
+					<Section title="Maintainer Responsiveness">
+						<Box flexDirection="column">
+							<MetricRow label="Median issue close time" value={metrics.medianIssueCloseTimeDays} suffix="days" />
+							<MetricRow label="Median PR merge time" value={metrics.medianPRMergeTimeDays} suffix="days" />
+							<MetricRow label="PR merge rate" value={metrics.prMergeRate} suffix="%" />
+						</Box>
+					</Section>
+				)}
+
+				{hasNewcomer && (
+					<Section title="Newcomer Welcome">
+						<Box flexDirection="column">
+							{metrics.firstTimerPRsTotal !== null && metrics.firstTimerPRsTotal > 0 && (
+								<Text>  First-timer PRs merged: {metrics.firstTimerPRsMerged}/{metrics.firstTimerPRsTotal}</Text>
+							)}
+							<MetricRow label="Good first issues" value={metrics.goodFirstIssueCount} />
+							<MetricRow label="Help wanted" value={metrics.helpWantedCount} />
+						</Box>
+					</Section>
+				)}
+
+				{hasCommunity && (
+					<Section title="Community Structure">
+						<Box flexDirection="column">
+							<MetricRow label="Contributors (top)" value={metrics.totalContributors} />
+							<MetricRow label="Top contributor share" value={metrics.topContributorSharePercent} suffix="%" />
+							<MetricRow label="Community health" value={metrics.communityHealthPercent} suffix="%" />
+							<CheckRow label="Code of conduct" value={metrics.hasCodeOfConduct} />
+							<CheckRow label="Issue template" value={metrics.hasIssueTemplate} />
+							<CheckRow label="PR template" value={metrics.hasPullRequestTemplate} />
+						</Box>
+					</Section>
+				)}
+
+				{analysis.mentoringSignal !== '' && (
+					<Section title="Mentoring Quality">
+						<Text>  {analysis.mentoringSignal}</Text>
+					</Section>
+				)}
+
+				<Section title="Confidence">
+					<Box gap={1}>
+						<Text color={confidenceColor(analysis.confidence)}>
+							{analysis.confidence.toUpperCase()}
+						</Text>
+						<Text dimColor>— {analysis.confidenceReason}</Text>
 					</Box>
 				</Section>
-			)}
+			</Box>
 
-			{hasActivity && (
-				<Section title="Project Activity">
-					<Box flexDirection="column">
-						{metrics.commitTrend !== null && (
-							<Text>  Commit trend: <Text color={trendColor(metrics.commitTrend)}>{metrics.commitTrend}</Text></Text>
-						)}
-						<MetricRow label="Avg commits/week" value={metrics.weeklyCommitAverage} />
-						<MetricRow label="Release cadence" value={metrics.releaseCadenceDays} suffix="days" />
-						<MetricRow label="Last release" value={metrics.lastReleaseDate} />
-					</Box>
-				</Section>
-			)}
-
-			{hasResponsiveness && (
-				<Section title="Maintainer Responsiveness">
-					<Box flexDirection="column">
-						<MetricRow label="Median issue close time" value={metrics.medianIssueCloseTimeDays} suffix="days" />
-						<MetricRow label="Median PR merge time" value={metrics.medianPRMergeTimeDays} suffix="days" />
-						<MetricRow label="PR merge rate" value={metrics.prMergeRate} suffix="%" />
-					</Box>
-				</Section>
-			)}
-
-			{hasNewcomer && (
-				<Section title="Newcomer Welcome">
-					<Box flexDirection="column">
-						{metrics.firstTimerPRsTotal !== null && metrics.firstTimerPRsTotal > 0 && (
-							<Text>  First-timer PRs merged: {metrics.firstTimerPRsMerged}/{metrics.firstTimerPRsTotal}</Text>
-						)}
-						<MetricRow label="Good first issues" value={metrics.goodFirstIssueCount} />
-						<MetricRow label="Help wanted" value={metrics.helpWantedCount} />
-					</Box>
-				</Section>
-			)}
-
-			{hasCommunity && (
-				<Section title="Community Structure">
-					<Box flexDirection="column">
-						<MetricRow label="Contributors (top)" value={metrics.totalContributors} />
-						<MetricRow label="Top contributor share" value={metrics.topContributorSharePercent} suffix="%" />
-						<MetricRow label="Community health" value={metrics.communityHealthPercent} suffix="%" />
-						<CheckRow label="Code of conduct" value={metrics.hasCodeOfConduct} />
-						<CheckRow label="Issue template" value={metrics.hasIssueTemplate} />
-						<CheckRow label="PR template" value={metrics.hasPullRequestTemplate} />
-					</Box>
-				</Section>
-			)}
-
-			{analysis.mentoringSignal !== '' && (
-				<Section title="Mentoring Quality">
-					<Text>  {analysis.mentoringSignal}</Text>
-				</Section>
-			)}
-
-			<Section title="Confidence">
-				<Box gap={1}>
-					<Text color={confidenceColor(analysis.confidence)}>
-						{analysis.confidence.toUpperCase()}
-					</Text>
-					<Text dimColor>— {analysis.confidenceReason}</Text>
-				</Box>
-			</Section>
+			<StatusBar bindings={[{key: 'q', label: 'back'}, {key: 'esc', label: 'back'}]} />
 		</Box>
-		</Screen>
 	);
 }
